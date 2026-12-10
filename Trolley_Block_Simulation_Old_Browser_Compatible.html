@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ट्रॉली और गुटका सिमुलेशन</title>
+<meta name="claude:search" content="ट्रॉली-गुटका टक्कर का हिंदी विज्ञान सिमुलेशन (गतिज ऊर्जा)। भार और ऊँचाई बदलकर ट्रॉली छोड़ें और गुटके का विस्थापन तालिका में देखें। Trolley and block kinetic energy simulation.">
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box} body{padding-top:0;padding-bottom:0}
+
+
+body{margin:0;background:#eef3f1;color:#17302c;font:17px/1.5 Arial,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1{font-size:1.6rem;margin:0 0 8px}
+svg{width:100%;display:block}
+label{display:block;margin:10px 0}
+input{width:100%;accent-color:#17695f}
+button{font:700 1rem Mukta,sans-serif;padding:8px 20px;margin-right:8px;border:2px solid #17695f;border-radius:6px;background:#17695f;color:#eef3f1;cursor:pointer}
+button.alt{background:none;color:#17695f}
+button:disabled{opacity:.5}
+table{width:100%;border-collapse:collapse;margin-top:14px}
+th,td{border-bottom:1px solid #b9cbc6;padding:6px;text-align:left}
+</style>
+</head>
+<body>
+<main>
+<h1>ट्रॉली का द्रव्यमान और गुटके का विस्थापन</h1>
+<svg viewBox="0 0 760 380" role="img" aria-label="Table, trolley, block, pulley and pan" font-size="20">
+  <g stroke="#17695f" stroke-width="12"><path d="M60 160V370M100 160V340M560 160V340M610 160V370"/></g>
+  <path d="M30 156H650" stroke="#17695f" stroke-width="12"/>
+  <path d="M650 156L660 139" stroke="#17302c" stroke-width="4"/>
+  <circle cx="660" cy="139" r="8" fill="none" stroke="#17302c" stroke-width="3"/>
+  <path id="string" fill="none" stroke="#17302c" stroke-width="2"/>
+  <g id="pan"><circle cx="668" cy="12" r="13" fill="#17695f"/><rect x="661" y="6" width="14" height="14" fill="#17302c"/><path d="M645 25H691" stroke="#17302c" stroke-width="4"/></g>
+  <rect x="280" y="134" width="42" height="16" fill="none" stroke="#17302c" stroke-dasharray="4 3"/>
+  <rect id="block" x="280" y="134" width="42" height="16" fill="#b7793c"/>
+  <g id="cart">
+    <rect id="load" x="-38" width="24" fill="#17302c"/>
+    <rect x="-52" y="-28" width="52" height="18" rx="3" fill="#c7372f"/>
+    <circle cx="-41" cy="-7" r="7" fill="#17302c"/><circle cx="-11" cy="-7" r="7" fill="#17302c"/>
+  </g>
+  <path id="measure" fill="none" stroke="#17302c"/>
+  <g fill="#17302c">
+    <text x="45" y="85">Trolley</text><text x="280" y="85">Block</text>
+    <path d="M5 131H40M32 125L40 131L32 137" fill="none" stroke="#17302c" stroke-width="2"/>
+    <text x="280" y="230">Displacement of the block</text><text id="dist" x="280" y="256">0 cm</text>
+    <text x="750" y="320" text-anchor="end">Pan with</text><text x="750" y="342" text-anchor="end">known mass</text>
+  </g>
+</svg>
+<label>ट्रॉली पर भार: <b id="mv"></b><input id="m" type="range" min="100" max="500" step="100" value="100"></label>
+<label>पलड़े (pan) का द्रव्यमान: <b id="hv"></b><input id="h" type="range" min="50" max="200" step="50" value="100"></label>
+<button id="go">ट्रॉली छोड़ें</button><button class="alt" id="clear">तालिका साफ़ करें</button>
+<table><thead><tr><th>भार</th><th>पलड़ा</th><th>विस्थापन</th></tr></thead><tbody id="rows"></tbody></table>
+<p>मान्यताएँ: ट्रॉली 200 g, गुटका 200 g, गुटके का घर्षण गुणांक 0.5, ट्रॉली 30 cm चलकर टकराती है। टक्कर के क्षण पलड़ा फ़र्श पर टिक जाता है और ट्रॉली की पूरी गतिज ऊर्जा गुटके को खिसकाती है।</p>
+</main>
+<script>
+(function () {
+  function byId(id) { return document.getElementById(id); }
+  var m = byId('m');
+  var h = byId('h');
+  var go = byId('go');
+  var frame = null;
+
+  var requestFrame = window.requestAnimationFrame || function (callback) {
+    return window.setTimeout(function () { callback(new Date().getTime()); }, 16);
+  };
+  var cancelFrame = window.cancelAnimationFrame || function (id) {
+    window.clearTimeout(id);
+  };
+
+  function draw(front, drop, moved) {
+    byId('cart').setAttribute('transform', 'translate(' + front + ' 150)');
+    byId('string').setAttribute('d', 'M' + front + ' 131H660Q668 131 668 139V' + (165 + drop));
+    byId('pan').setAttribute('transform', 'translate(0 ' + (165 + drop) + ')');
+    byId('block').setAttribute('x', 280 + moved);
+    byId('measure').setAttribute('d', 'M280 152V210M' + (280 + moved) + ' 152V210M280 200H' + (280 + moved));
+    byId('dist').textContent = (moved / 6).toFixed(1) + ' cm';
+  }
+
+  function reset() {
+    if (frame !== null) { cancelFrame(frame); }
+    go.disabled = false;
+    draw(100, 0, 0);
+    byId('load').setAttribute('height', m.value / 40);
+    byId('load').setAttribute('y', -28 - m.value / 40);
+    byId('mv').textContent = m.value + ' g';
+    byId('hv').textContent = h.value + ' g';
+  }
+
+  go.onclick = function () {
+    reset();
+    go.disabled = true;
+    var load = parseInt(m.value, 10);
+    var pan = parseInt(h.value, 10);
+    var mass = 200 + load;
+    var d = mass * pan * 30 / ((mass + pan) * 0.5 * 200);
+    var t1 = Math.sqrt(2 * 0.3 * (mass + pan) / (pan * 9.8)) * 1.5;
+    var start = null;
+
+    function step(now) {
+      if (start === null) { start = now; }
+      var s = (now - start) / 1000;
+      if (s < t1) {
+        var x = 180 * Math.pow(s / t1, 2);
+        draw(100 + x, x, 0);
+      } else {
+        var k = Math.min((s - t1) / 1.2, 1);
+        var px = d * 6 * (1 - Math.pow(1 - k, 2));
+        draw(280 + px, 180, px);
+        if (k >= 1) {
+          go.disabled = false;
+          var row = document.createElement('tr');
+          var values = [load + ' g', pan + ' g', d.toFixed(1) + ' cm'];
+          var i;
+          for (i = 0; i < values.length; i++) {
+            var cell = document.createElement('td');
+            cell.appendChild(document.createTextNode(values[i]));
+            row.appendChild(cell);
+          }
+          byId('rows').appendChild(row);
+          frame = null;
+          return;
+        }
+      }
+      frame = requestFrame(step);
+    }
+    frame = requestFrame(step);
+  };
+
+  m.oninput = reset;
+  h.oninput = reset;
+  m.onchange = reset;
+  h.onchange = reset;
+  byId('clear').onclick = function () {
+    byId('rows').innerHTML = '';
+  };
+  reset();
+}());
+</script>
+</body>
+</html>
